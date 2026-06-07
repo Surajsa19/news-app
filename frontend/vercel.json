@@ -1,0 +1,21 @@
+{
+    "redirects": [
+        {
+            "source": "/(.*)",
+            "has": [
+                {
+                    "type": "host",
+                    "value": "news-app-surajsa19-temp.vercel.app"
+                }
+            ],
+            "destination": "https://news-app-surajsa19.vercel.app/$1",
+            "permanent": true
+        }
+    ],
+    "rewrites": [
+        {
+            "source": "/(.*)",
+            "destination": "/index.html"
+        }
+    ]
+}

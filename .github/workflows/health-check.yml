@@ -1,0 +1,51 @@
+name: Health Check
+
+on:
+  schedule:
+    # Run every 15 minutes to check if Render is sleeping and wake it up
+    - cron: '*/15 * * * *'
+  workflow_dispatch: # Allow manual trigger
+
+jobs:
+  # ──────────────────────────────────────────────
+  # Production Health Check & Keep-Alive
+  # ──────────────────────────────────────────────
+  health-check:
+    name: Production Health Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Ping backend health endpoint
+        run: |
+          echo "🔄 Pinging production backend..."
+          MAX_RETRIES=15
+          WAIT_TIME=30
+          
+          for i in $(seq 1 $MAX_RETRIES); do
+            # Use curl with built-in quick retries for temporary network blips
+            if RESPONSE=$(curl -sf --retry 2 --retry-delay 2 --max-time 15 \
+              https://news-app-backend-surajsa19.onrender.com/health \
+              2>&1); then
+              echo "✅ Backend is healthy on attempt $i!"
+              echo "$RESPONSE" | python3 -m json.tool 2>/dev/null || echo "$RESPONSE"
+              exit 0
+            fi
+            
+            echo "⚠️ Attempt $i/$MAX_RETRIES failed (Backend may be cold starting). Waiting ${WAIT_TIME}s..."
+            if [ $i -lt $MAX_RETRIES ]; then sleep $WAIT_TIME; fi
+          done
+          
+          echo "❌ Final health check failed after $((MAX_RETRIES * WAIT_TIME / 60)) minutes."
+          exit 1
+
+      - name: Ping frontend
+        run: |
+          echo "🔄 Pinging production frontend..."
+          HTTP_STATUS=$(curl -sf -o /dev/null -w "%{http_code}" --max-time 15 \
+            https://news-app-surajsa19.vercel.app/ \
+            2>&1) || true
+          if [ "$HTTP_STATUS" = "200" ]; then
+            echo "✅ Frontend is healthy (HTTP $HTTP_STATUS)"
+          else
+            echo "⚠️ Frontend returned HTTP $HTTP_STATUS"
+          fi
